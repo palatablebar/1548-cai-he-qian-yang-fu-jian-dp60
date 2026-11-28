@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-POLICY_VERSION = 'proofswatch.20261125.v1'
+POLICY_VERSION = 'proofswatch.20261128.condition-evidence.v2'
 
 
 @dataclass(frozen=True, slots=True)

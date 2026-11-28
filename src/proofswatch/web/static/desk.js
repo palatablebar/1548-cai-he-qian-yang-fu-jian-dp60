@@ -8,7 +8,7 @@ let currentBatch = null;
 const order = {key:'单号',zone:'作业区',estimate:'估计',interval:'估计区间',state:'处置',cost:'用量',reason:'原因码',evidence:'处理依据',drivers:'主要影响项',missing:'缺测量',hits:'命中规则'};
 const visibleOrder = ['key','zone','estimate','state','cost'];
 let ledger;
-let focus = 6;
+let focus = 7;
 let currentItem;
 
 function valueOf(item) {
@@ -83,6 +83,16 @@ function renderMeasurements(card, row) {
     const operations = node('dl',undefined,'record-fields');
     for (const [name,value] of row.operations) operations.append(node('dt',name),node('dd',value));
     card.append(node('h3','作业量计算','inner-heading'),operations);
+    if (row['条件证据']) {
+        const gate = row['条件证据'];
+        const evidence = node('dl',undefined,'record-fields');
+        evidence.append(node('dt','纸况/墨路档'),node('dd',`${gate['纸况档']} / ${gate['墨路档']}`));
+        evidence.append(node('dt','双类支撑'),node('dd',gate['双类支撑']));
+        evidence.append(node('dt','裁决层级'),node('dd',gate['裁决层级']));
+        evidence.append(node('dt','阳性历史证据'),node('dd',gate['阳性证据单号']));
+        evidence.append(node('dt','阴性历史证据'),node('dd',gate['阴性证据单号']));
+        card.append(node('h3','采用的历史证据','inner-heading'),evidence);
+    }
     if (row.joint_experiments.length) {
         const joint = node('details',undefined,'rejected');
         joint.append(node('summary','联动推演'));
@@ -158,7 +168,7 @@ function showQueue() {
 
 function redraw(data) {
     ledger = data;
-    if (focus === 'record') focus = 6;
+    if (focus === 'record') focus = 7;
     byId('stamp').textContent = data.run_id;
     byId('capacity').value = data.capacity;
     byId('mode').value = data.mode;

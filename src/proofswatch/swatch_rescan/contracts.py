@@ -28,6 +28,11 @@ class RuleNotice:
     hard: bool = False
 
 
+# 业务条件证据裁决原因码：作业区在可比纸况/墨路格内失去正负任一类支撑。
+EVIDENCE_GAP_REASON = 'EVIDENCE_SUPPORT_GAP'
+EVIDENCE_GAP_SUMMARY = '同作业区可比纸况墨路缺少正负两类历史证据，转人工判读'
+
+
 @dataclass(frozen=True, slots=True)
 class Job:
     key: str

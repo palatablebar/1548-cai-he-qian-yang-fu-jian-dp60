@@ -2,7 +2,7 @@ from .operating_ledger import operating_ledger
 from collections import Counter, defaultdict
 from math import exp, isfinite
 
-from .contracts import RuleNotice, Job, Plan, Policy, RISK_CUTOFF
+from .contracts import EVIDENCE_GAP_REASON, EVIDENCE_GAP_SUMMARY, RuleNotice, Job, Plan, Policy, RISK_CUTOFF
 from .constraints import WorkOrder, apply_swatch_rescan
 
 
@@ -41,7 +41,7 @@ def confidence_weight(estimate, cutoff):
     return bounded / (1 + bounded)
 
 
-def recommend(assessment, attention, policy):
+def recommend(assessment, attention, policy, evidence_gate=None):
     raw = assessment.raw
     data = measures(raw.input_values)
     estimate = assessment.estimate
@@ -54,6 +54,12 @@ def recommend(assessment, attention, policy):
         state = '暂停'
         reason = domain_codes[0].rule_id
         summary = domain_codes[0].meaning
+    elif evidence_gate is not None and not evidence_gate['supported']:
+        # 任一作业区在可比业务条件上失去正负两类支撑即转人工；
+        # 即使模型给出全零或极低风险，也不得自动放行。
+        state = '人工判读'
+        reason = EVIDENCE_GAP_REASON
+        summary = EVIDENCE_GAP_SUMMARY
     elif raw.key in attention or assessment.uncertain:
         state = '人工判读'
         reason = 'OUT_OF_REFERENCE' if raw.key in attention else 'INSUFFICIENT_CALIBRATION'
@@ -70,8 +76,10 @@ def recommend(assessment, attention, policy):
                state, reason, summary, round(level, 5), tuple(item.rule_id for item in domain_codes))
 
 
-def allocate(assessments, attention, policy):
-    work = [WorkOrder(recommend(assessment, attention, policy), assessment) for assessment in assessments]
+def allocate(assessments, attention, policy, evidence_gates=None):
+    gates = evidence_gates or {}
+    work = [WorkOrder(recommend(assessment, attention, policy, gates.get(assessment.raw.key)), assessment)
+            for assessment in assessments]
     if len({item.job.key for item in work}) != len(work):
         raise ValueError('待处理单据编号重复')
     candidates = sorted((order for order in work if order.job.state == '候选'),
@@ -108,8 +116,8 @@ def allocate(assessments, attention, policy):
     return Plan(tuple(resolved), policy.capacity, remaining, tuple(sorted(used.items())))
 
 
-def plan_jobs(assessments, attention, capacity, mode='balanced'):
-    return allocate(assessments, frozenset(attention), Policy.select(capacity, mode))
+def plan_jobs(assessments, attention, capacity, mode='balanced', evidence_gates=None):
+    return allocate(assessments, frozenset(attention), Policy.select(capacity, mode), evidence_gates)
 
 
 def action_evidence(plan):
